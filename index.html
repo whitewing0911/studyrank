@@ -1,0 +1,221 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STUDY RANK</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fb;color:#20283b;font-family:Arial,"Malgun Gothic",sans-serif}
+header{background:#18243b;color:white;padding:22px 7%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:25px;font-weight:900;letter-spacing:1px}
+header span{color:#aebbd2;font-size:13px}
+nav{display:flex;gap:8px;padding:15px 7%;background:white;overflow-x:auto}
+nav button{border:0;background:#edf0f6;padding:11px 18px;border-radius:9px;cursor:pointer;white-space:nowrap}
+nav button.active{background:#263b61;color:white}
+main{max-width:1100px;margin:28px auto;padding:0 20px}
+.page{display:none}.page.active{display:block}
+h2{margin-top:0}
+.panel{background:white;padding:22px;border-radius:15px;margin-bottom:18px;box-shadow:0 3px 15px #192b4b0b}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat strong{display:block;font-size:28px;margin-top:10px;color:#315caa}
+button{cursor:pointer}
+.primary{background:#315caa;color:white;border:0;border-radius:9px;padding:12px 18px;font-weight:bold}
+.secondary{background:#e9eef8;color:#315caa;border:0;border-radius:9px;padding:11px 15px}
+.option{display:block;width:100%;text-align:left;padding:15px;margin:9px 0;border:1px solid #dce2ed;background:white;border-radius:9px}
+.option:hover{border-color:#315caa;background:#f5f8ff}
+.option:disabled{cursor:default}
+.correct{background:#e7f7ee!important;border-color:#2c9a61!important}
+.wrong{background:#fff0ed!important;border-color:#d66b5b!important}
+.muted{color:#7d8799;font-size:13px}
+.bar{height:9px;background:#e9edf5;border-radius:10px;overflow:hidden;margin-top:8px}
+.bar div{height:100%;background:#4778c9}
+table{width:100%;border-collapse:collapse}
+td,th{padding:12px 8px;border-bottom:1px solid #edf0f5;text-align:left}
+input,select{padding:11px;border:1px solid #dce2ed;border-radius:8px}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}header{padding:18px 5%}main{padding:0 12px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">STUDY RANK</div>
+ <span>STUDY · COMPETE · GROW</span>
+</header>
+<nav>
+ <button class="active" onclick="showPage('home',this)">대시보드</button>
+ <button onclick="showPage('solve',this)">문제 풀기</button>
+ <button onclick="showPage('ranking',this)">랭킹</button>
+ <button onclick="showPage('analysis',this)">학습 분석</button>
+ <button onclick="showPage('wrong',this)">오답 노트</button>
+</nav>
+<main>
+<section id="home" class="page active">
+ <h2>나의 학습 현황</h2>
+ <div class="stats">
+  <div class="panel stat">누적 점수<strong id="total">0</strong><span class="muted">점</span></div>
+  <div class="panel stat">풀이 문제<strong id="count">0</strong><span class="muted">개</span></div>
+  <div class="panel stat">정답률<strong id="accuracy">0%</strong></div>
+ </div>
+ <div class="panel">
+  <h3>과목별 학습 현황</h3>
+  <div id="subjectSummary"></div>
+ </div>
+ <div class="panel">
+  <h3>오늘의 학습</h3>
+  <p>문제를 풀고 점수를 획득해 랭킹을 올려보세요.</p>
+  <button class="primary" onclick="showPage('solve')">문제 풀기 →</button>
+ </div>
+</section>
+
+<section id="solve" class="page">
+ <h2>문제 풀기</h2>
+ <div class="panel">
+  <label>과목 </label>
+  <select id="subject">
+   <option>전체</option><option>국어</option><option>수학</option>
+   <option>영어</option><option>과학</option>
+  </select>
+  <label> 난이도 </label>
+  <select id="difficulty">
+   <option>전체</option><option>쉬움</option><option>보통</option><option>어려움</option>
+  </select>
+  <button class="primary" onclick="nextQuestion()">문제 시작</button>
+ </div>
+ <div class="panel" id="quiz">
+  <p class="muted">과목과 난이도를 선택하고 문제 시작을 눌러주세요.</p>
+ </div>
+</section>
+
+<section id="ranking" class="page">
+ <h2>랭킹</h2>
+ <div class="panel">
+  <h3>전체 점수 순위</h3>
+  <table><thead><tr><th>순위</th><th>이름</th><th>점수</th></tr></thead>
+  <tbody id="rankingTable"></tbody></table>
+  <p class="muted">현재 랭킹은 이 브라우저에서만 계산되는 예시입니다.</p>
+ </div>
+</section>
+
+<section id="analysis" class="page">
+ <h2>학습 분석</h2>
+ <div class="panel"><h3>과목별 정답률</h3><div id="analysisContent"></div></div>
+ <div class="panel"><button class="secondary" onclick="exportCSV()">학습 기록 CSV 내보내기</button></div>
+</section>
+
+<section id="wrong" class="page">
+ <h2>오답 노트</h2>
+ <div class="panel" id="wrongList">아직 틀린 문제가 없습니다.</div>
+ <button class="primary" onclick="retryWrong()">오답 다시 풀기</button>
+</section>
+</main>
+
+<script>
+const subjects=["국어","수학","영어","과학"];
+const points={쉬움:10,보통:20,어려움:30};
+
+let bank=[
+{ s:"국어",d:"쉬움",q:"다음 중 체언에 해당하는 품사는?",o:["동사","형용사","명사","부사"],a:2,e:"명사는 사람, 사물, 장소 등의 이름을 나타내는 체언이다."},
+{ s:"국어",d:"보통",q:"다음 중 관형사의 특징으로 옳은 것은?",o:["활용한다","체언을 꾸민다","문장에서 서술어가 된다","조사가 붙지 않는다"],a:1,e:"관형사는 체언 앞에서 체언을 꾸며 주는 품사이다."},
+{ s:"국어",d:"쉬움",q:"다음 중 용언에 해당하는 것은?",o:["학교","아름답다","매우","그리고"],a:1,e:"동사와 형용사는 활용하는 용언이다."},
+{ s:"수학",d:"쉬움",q:"함수 f(x)=2x+3일 때 f(2)는?",o:["5","7","9","10"],a:1,e:"x=2를 대입하면 2×2+3=7이다."},
+{ s:"수학",d:"보통",q:"이차함수 y=x²-4의 그래프의 최솟값은?",o:["-4","-2","0","4"],a:0,e:"x²은 0 이상이므로 x=0일 때 최솟값은 -4이다."},
+{ s:"수학",d:"어려움",q:"등차수열 3, 7, 11, ...의 제10항은?",o:["35","37","39","41"],a:2,e:"공차는 4이므로 3+4×9=39이다."},
+{ s:"영어",d:"쉬움",q:"다음 중 올바른 문장은?",o:["He go to school.","He goes to school.","He going school.","He gone school."],a:1,e:"3인칭 단수 현재형에서는 일반동사에 -s 또는 -es를 붙인다."},
+{ s:"영어",d:"보통",q:"빈칸에 알맞은 것은? If I ___ you, I would study.",o:["am","was","were","be"],a:2,e:"가정법 과거에서 be동사는 주어와 관계없이 were를 쓰는 것이 기본이다."},
+{ s:"과학",d:"쉬움",q:"물의 화학식은?",o:["CO₂","H₂O","O₂","NaCl"],a:1,e:"물은 수소 원자 2개와 산소 원자 1개로 이루어진 H₂O이다."},
+{ s:"과학",d:"보통",q:"산성 용액의 pH는 일반적으로?",o:["7보다 작다","7이다","7보다 크다","항상 14이다"],a:0,e:"25℃에서 pH 7 미만은 산성, 7은 중성, 7 초과는 염기성이다."},
+{ s:"과학",d:"어려움",q:"세포 호흡에서 ATP 생성과 가장 직접적으로 관련된 세포 소기관은?",o:["리보솜","골지체","미토콘드리아","핵"],a:2,e:"미토콘드리아는 세포 호흡을 통해 ATP를 생성하는 주요 장소이다."}
+];
+
+let history=JSON.parse(localStorage.getItem("sr_history")||"[]");
+let wrong=JSON.parse(localStorage.getItem("sr_wrong")||"[]");
+let lastId=null,current=null,answered=false,seen=[];
+
+function save(){
+ localStorage.setItem("sr_history",JSON.stringify(history));
+ localStorage.setItem("sr_wrong",JSON.stringify(wrong));
+ update();
+}
+function showPage(id,btn){
+ document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+ if(btn)btn.classList.add("active");
+ if(id==="ranking")renderRanking();
+ if(id==="wrong")renderWrong();
+}
+function score(){return history.reduce((a,x)=>a+x.score,0)}
+function update(){
+ document.getElementById("total").textContent=score();
+ document.getElementById("count").textContent=history.length;
+ let right=history.filter(x=>x.correct).length;
+ document.getElementById("accuracy").textContent=history.length?Math.round(right/history.length*100)+"%":"0%";
+ let html="";
+ subjects.forEach(s=>{
+  let h=history.filter(x=>x.subject===s);
+  let r=h.filter(x=>x.correct).length;
+  let p=h.length?Math.round(r/h.length*100):0;
+  html+=`<p>${s} <span class="muted">${r}/${h.length} 정답 · ${p}%</span></p><div class="bar"><div style="width:${p}%"></div></div>`;
+ });
+ document.getElementById("subjectSummary").innerHTML=html;
+ document.getElementById("analysisContent").innerHTML=html;
+}
+function nextQuestion(){
+ let s=document.getElementById("subject").value;
+ let d=document.getElementById("difficulty").value;
+ let pool=bank.filter(x=>(s==="전체"||x.s===s)&&(d==="전체"||x.d===d));
+ if(!pool.length){document.getElementById("quiz").textContent="조건에 맞는 문제가 없습니다.";return}
+ let fresh=pool.filter(x=>!seen.includes(x));
+ if(!fresh.length){seen=[];fresh=pool}
+ let q=fresh[Math.floor(Math.random()*fresh.length)];
+ seen.push(q);
+ current=q;answered=false;
+ document.getElementById("quiz").innerHTML=`
+ <span class="muted">${q.s} · ${q.d} · ${points[q.d]}점</span>
+ <h3>${q.q}</h3>
+ <div id="options">${q.o.map((v,i)=>`<button class="option" onclick="answer(${i})">${i+1}. ${v}</button>`).join("")}</div>
+ <div id="feedback"></div>`;
+}
+function answer(i){
+ if(answered)return;
+ answered=true;
+ let ok=i===current.a;
+ document.querySelectorAll(".option").forEach((b,j)=>{
+  b.disabled=true;
+  if(j===current.a)b.classList.add("correct");
+  else if(j===i)b.classList.add("wrong");
+ });
+ let gain=ok?points[current.d]:0;
+ history.push({subject:current.s,difficulty:current.d,question:current.q,correct:ok,score:gain,date:new Date().toISOString()});
+ if(!ok&&!wrong.some(x=>x.q===current.q))wrong.push(current);
+ document.getElementById("feedback").innerHTML=`
+ <h3 style="color:${ok?"#248a57":"#c44c42"}">${ok?"정답입니다! +"+gain+"점":"오답입니다."}</h3>
+ <p>${current.e}</p>
+ <button class="primary" onclick="nextQuestion()">다음 문제 →</button>`;
+ save();
+}
+function renderRanking(){
+ let rows=[{name:"나",score:score()},{name:"학생 A",score:450},{name:"학생 B",score:320},{name:"학생 C",score:180}].sort((a,b)=>b.score-a.score);
+ document.getElementById("rankingTable").innerHTML=rows.map((x,i)=>`<tr><td>${i+1}</td><td>${x.name}</td><td>${x.score}점</td></tr>`).join("");
+}
+function renderWrong(){
+ document.getElementById("wrongList").innerHTML=wrong.length?wrong.map((x,i)=>`<div style="padding:12px;border-bottom:1px solid #eee"><b>${x.s} · ${x.d}</b><p>${x.q}</p><p class="muted">정답: ${x.o[x.a]} · ${x.e}</p></div>`).join(""):"아직 틀린 문제가 없습니다.";
+}
+function retryWrong(){
+ if(!wrong.length){alert("오답 문제가 없습니다.");return}
+ let q=wrong[Math.floor(Math.random()*wrong.length)];
+ current=q;answered=false;
+ showPage("solve");
+ document.getElementById("quiz").innerHTML=`<span class="muted">오답 복습 · ${q.s}</span><h3>${q.q}</h3><div id="options">${q.o.map((v,i)=>`<button class="option" onclick="answer(${i})">${i+1}. ${v}</button>`).join("")}</div><div id="feedback"></div>`;
+}
+function exportCSV(){
+ let csv="과목,난이도,문제,정답여부,점수,날짜\n"+history.map(x=>[x.subject,x.difficulty,x.question,x.correct?"정답":"오답",x.score,x.date].map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n");
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv"}));
+ a.download="study_rank_records.csv";a.click();
+}
+update();
+</script>
+</body>
+</html>
